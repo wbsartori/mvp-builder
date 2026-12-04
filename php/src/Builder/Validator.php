@@ -43,43 +43,69 @@ final class Validator
         }
         $head = implode('.', array_slice($segments, 0, $index));
         $base = $prefix . $head;
-        $list = $head === '' ? $data : Arr::get($data, $base);
+        $list = $base === '' ? $data : Arr::get($data, $base);
         if (!is_array($list)) {
             return [];
         }
         $paths = [];
         foreach (array_keys($list) as $key) {
-            $paths = [...$paths, ...self::expand($data, array_slice($segments, $index + 1), ($base === '' ? '' : $base . '.') . $key . '.')];
+            $next = ($base === '' ? '' : $base . '.') . $key . '.';
+            $paths = array_merge($paths, self::expand($data, array_slice($segments, $index + 1), $next));
         }
         return $paths;
     }
 
-    private static function isEmpty(mixed $value): bool
+    /** @param mixed $value */
+    private static function isEmpty($value): bool
     {
         return $value === null || $value === '' || $value === [];
     }
 
-    private static function check(string $rule, ?string $param, mixed $value): ?string
+    /** @param mixed $value */
+    private static function size($value): float
     {
-        $size = static fn (mixed $v): float => match (true) {
-            is_array($v) => count($v),
-            is_numeric($v) => (float) $v,
-            default => mb_strlen((string) $v),
-        };
+        if (is_array($value)) {
+            return (float) count($value);
+        }
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+        return (float) mb_strlen((string) $value);
+    }
 
-        return match ($rule) {
-            'required' => self::isEmpty($value) ? 'Campo obrigatório.' : null,
-            'string'   => is_string($value) ? null : 'Deve ser um texto.',
-            'numeric'  => is_numeric($value) ? null : 'Deve ser um número.',
-            'integer'  => filter_var($value, FILTER_VALIDATE_INT) !== false ? null : 'Deve ser um número inteiro.',
-            'array'    => is_array($value) ? null : 'Formato inválido.',
-            'email'    => filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'E-mail inválido.',
-            'date'     => is_string($value) && ($d = \DateTimeImmutable::createFromFormat('!Y-m-d', $value)) && $d->format('Y-m-d') === $value
-                ? null : 'Data inválida.',
-            'min'      => $size($value) >= (float) $param ? null : (is_array($value) ? "Informe pelo menos {$param} item(ns)." : "Mínimo: {$param}."),
-            'max'      => $size($value) <= (float) $param ? null : "Máximo: {$param}.",
-            'in'       => in_array((string) $value, explode(',', (string) $param), true) ? null : 'Opção inválida.',
-            default    => throw new \LogicException("Regra de validação desconhecida: {$rule}"),
-        };
+    /** @param mixed $value */
+    private static function check(string $rule, ?string $param, $value): ?string
+    {
+        switch ($rule) {
+            case 'required':
+                return self::isEmpty($value) ? 'Campo obrigatório.' : null;
+            case 'string':
+                return is_string($value) ? null : 'Deve ser um texto.';
+            case 'numeric':
+                return is_numeric($value) ? null : 'Deve ser um número.';
+            case 'integer':
+                return filter_var($value, FILTER_VALIDATE_INT) !== false ? null : 'Deve ser um número inteiro.';
+            case 'array':
+                return is_array($value) ? null : 'Formato inválido.';
+            case 'email':
+                return filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'E-mail inválido.';
+            case 'date':
+                if (!is_string($value)) {
+                    return 'Data inválida.';
+                }
+                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+                return $date && $date->format('Y-m-d') === $value ? null : 'Data inválida.';
+            case 'min':
+                if (self::size($value) >= (float) $param) {
+                    return null;
+                }
+                return is_array($value) ? "Informe pelo menos {$param} item(ns)." : "Mínimo: {$param}.";
+            case 'max':
+                return self::size($value) <= (float) $param ? null : "Máximo: {$param}.";
+            case 'in':
+                return in_array((string) $value, explode(',', (string) $param), true) ? null : 'Opção inválida.';
+            default:
+                throw new \LogicException("Regra de validação desconhecida: {$rule}");
+        }
     }
 }

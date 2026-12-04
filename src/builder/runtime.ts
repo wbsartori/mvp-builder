@@ -7,7 +7,7 @@ import { defaultTheme, mergeTheme, type DeepPartial, type Theme } from './core/T
 import type { ModalHandle, ToastType } from './core/types';
 
 export interface BuilderConfig {
-  /** Endpoint único que despacha as ações PHP. */
+  /** Prefixo das rotas de ação, ex.: '/api' => POST /api/Orcamento/Salvar. */
   endpoint?: string;
   csrfToken?: string;
   theme?: DeepPartial<Theme>;
@@ -15,14 +15,14 @@ export interface BuilderConfig {
 
 export class Runtime {
   theme: Theme = defaultTheme;
-  api = new ActionClient('action.php');
+  api = new ActionClient('api');
   readonly bus = new EventBus();
   private stack: ModalHandle[] = [];
   private toasts?: HTMLElement;
 
   configure(config: BuilderConfig): void {
     this.theme = mergeTheme(defaultTheme, config.theme);
-    this.api = new ActionClient(config.endpoint ?? 'action.php', config.csrfToken);
+    this.api = new ActionClient(config.endpoint ?? 'api', config.csrfToken);
   }
 
   open(modal: Modal): ModalHandle | null {

@@ -7,7 +7,8 @@ namespace App\Support;
 /** "Banco" em arquivo JSON, só para o protótipo. */
 final class JsonStore
 {
-    private string $file;
+    /** @var string */
+    private $file;
 
     public function __construct(string $name)
     {
@@ -16,7 +17,11 @@ final class JsonStore
 
     public function all(): array
     {
-        return is_file($this->file) ? json_decode((string) file_get_contents($this->file), true) ?? [] : [];
+        if (!is_file($this->file)) {
+            return [];
+        }
+        $rows = json_decode((string) file_get_contents($this->file), true);
+        return is_array($rows) ? $rows : [];
     }
 
     public function insert(array $record): array

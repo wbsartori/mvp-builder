@@ -7,11 +7,11 @@ namespace App\Actions\Orcamento;
 use App\Support\Catalogo;
 use App\Support\JsonStore;
 use Builder\Action;
-use Builder\Request;
-use Builder\Response;
 use Builder\ValidationException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
-/** Front: Form::make('orcamento')->action('Orcamento/Salvar') */
+/** Front: Form.make('orcamento').action('Orcamento/Salvar') => POST /api/Orcamento/Salvar */
 final class Salvar extends Action
 {
     public function rules(): array
@@ -31,18 +31,19 @@ final class Salvar extends Action
         ];
     }
 
-    public function handle(Request $request): Response
+    public function handle(ServerRequestInterface $request): ResponseInterface
     {
         // Regras de negócio que dependem do banco/contexto.
         $errors = [];
-        $clienteId = (int) $request->input('cliente_id');
+        $clienteId = (int) $this->input($request, 'cliente_id');
         if (!isset(Catalogo::CLIENTES[$clienteId])) {
             $errors['cliente_id'] = 'Cliente não encontrado.';
         }
-        if ($request->input('validade') < date('Y-m-d')) {
+        if ($this->input($request, 'validade') < date('Y-m-d')) {
             $errors['validade'] = 'A validade não pode ser anterior a hoje.';
         }
-        foreach ($request->input('itens') as $i => $item) {
+        $itensRecebidos = $this->input($request, 'itens', []);
+        foreach ($itensRecebidos as $i => $item) {
             if (!isset(Catalogo::PRODUTOS[(int) $item['produto_id']])) {
                 $errors["itens.{$i}.produto_id"] = 'Produto não encontrado.';
             }
@@ -52,35 +53,37 @@ final class Salvar extends Action
         }
 
         // Totais SEMPRE recalculados no servidor; o que o front mostra é só prévia.
-        $itens = array_map(static fn (array $item) => [
-            'produto_id' => (int) $item['produto_id'],
-            'quantidade' => (float) $item['quantidade'],
-            'preco'      => round((float) $item['preco'], 2),
-            'total'      => round((float) $item['quantidade'] * (float) $item['preco'], 2),
-        ], $request->input('itens'));
+        $itens = array_map(static function (array $item): array {
+            return [
+                'produto_id' => (int) $item['produto_id'],
+                'quantidade' => (float) $item['quantidade'],
+                'preco'      => round((float) $item['preco'], 2),
+                'total'      => round((float) $item['quantidade'] * (float) $item['preco'], 2),
+            ];
+        }, $itensRecebidos);
 
         $subtotal = array_sum(array_column($itens, 'total'));
-        $desconto = (float) $request->input('desconto', 0);
-        $formaPagamento = $request->input('forma_pagamento');
+        $desconto = (float) $this->input($request, 'desconto', 0);
+        $formaPagamento = $this->input($request, 'forma_pagamento');
 
         $store = new JsonStore('orcamentos');
         $numero = sprintf('ORC-%s-%04d', date('Y'), count($store->all()) + 1);
         $registro = $store->insert([
             'numero'          => $numero,
             'cliente_id'      => $clienteId,
-            'contato'         => (string) $request->input('contato', ''),
-            'email'           => (string) $request->input('email', ''),
+            'contato'         => (string) $this->input($request, 'contato', ''),
+            'email'           => (string) $this->input($request, 'email', ''),
             'emissao'         => date('Y-m-d'),
-            'validade'        => $request->input('validade'),
+            'validade'        => $this->input($request, 'validade'),
             'itens'           => $itens,
             'subtotal'        => round($subtotal, 2),
             'desconto'        => $desconto,
             'total'           => round($subtotal * (1 - $desconto / 100), 2),
             'forma_pagamento' => $formaPagamento,
-            'parcelas'        => $formaPagamento === 'cartao' ? (int) $request->input('parcelas', 1) : 1,
-            'observacoes'     => (string) $request->input('observacoes', ''),
+            'parcelas'        => $formaPagamento === 'cartao' ? (int) $this->input($request, 'parcelas', 1) : 1,
+            'observacoes'     => (string) $this->input($request, 'observacoes', ''),
         ]);
 
-        return Response::ok(['id' => $registro['id'], 'numero' => $numero], "Orçamento {$numero} salvo.");
+        return $this->ok(['id' => $registro['id'], 'numero' => $numero], "Orçamento {$numero} salvo.");
     }
 }

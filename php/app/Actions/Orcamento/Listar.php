@@ -7,23 +7,25 @@ namespace App\Actions\Orcamento;
 use App\Support\Catalogo;
 use App\Support\JsonStore;
 use Builder\Action;
-use Builder\Request;
-use Builder\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
-/** Front: Table::make()->dataFrom('Orcamento/Listar') */
+/** Front: Table.make().dataFrom('Orcamento/Listar') */
 final class Listar extends Action
 {
-    public function handle(Request $request): Response
+    public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $rows = array_map(static fn (array $o) => [
-            'numero'   => $o['numero'],
-            'cliente'  => Catalogo::CLIENTES[$o['cliente_id']] ?? '—',
-            'emissao'  => $o['emissao'],
-            'validade' => $o['validade'],
-            'itens'    => count($o['itens']),
-            'total'    => $o['total'],
-        ], array_reverse((new JsonStore('orcamentos'))->all()));
+        $rows = array_map(static function (array $o): array {
+            return [
+                'numero'   => $o['numero'],
+                'cliente'  => Catalogo::CLIENTES[$o['cliente_id']] ?? '—',
+                'emissao'  => $o['emissao'],
+                'validade' => $o['validade'],
+                'itens'    => count($o['itens']),
+                'total'    => $o['total'],
+            ];
+        }, array_reverse((new JsonStore('orcamentos'))->all()));
 
-        return Response::ok($rows);
+        return $this->ok($rows);
     }
 }

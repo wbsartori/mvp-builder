@@ -6,18 +6,18 @@ namespace App\Actions\Clientes;
 
 use App\Support\Catalogo;
 use Builder\Action;
-use Builder\Request;
-use Builder\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
-/** Front: Select::make('cliente_id')->optionsFrom('Clientes/Listar') */
+/** Front: Select.make('cliente_id').optionsFrom('Clientes/Listar') */
 final class Listar extends Action
 {
-    public function handle(Request $request): Response
+    public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $options = [];
         foreach (Catalogo::CLIENTES as $id => $nome) {
             $options[] = ['value' => $id, 'label' => $nome];
         }
-        return Response::ok($options);
+        return $this->ok($options);
     }
 }

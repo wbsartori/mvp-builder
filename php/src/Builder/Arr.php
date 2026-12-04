@@ -6,7 +6,11 @@ namespace Builder;
 
 final class Arr
 {
-    public static function get(array $data, string $path, mixed $default = null): mixed
+    /**
+     * @param mixed $default
+     * @return mixed
+     */
+    public static function get(array $data, string $path, $default = null)
     {
         foreach (explode('.', $path) as $key) {
             if (!is_array($data) || !array_key_exists($key, $data)) {

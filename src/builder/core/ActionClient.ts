@@ -7,19 +7,27 @@ export interface ActionResult<T = any> {
 }
 
 /**
- * Chama as ações PHP. O nome "Orcamento/Salvar" vira, no servidor,
- * a classe App\Actions\Orcamento\Salvar — nenhum arquivo PHP de rota é editado.
+ * Chama as ações PHP: call('Orcamento/Salvar', dados) => POST {endpoint}/Orcamento/Salvar
+ * com o JSON no corpo. No servidor, a rota Symfony "builder_action" resolve a
+ * classe App\Actions\Orcamento\Salvar — nenhuma rota é editada por ação.
  */
 export class ActionClient {
   private cache = new Map<string, Promise<ActionResult>>();
 
+  private endpoint: string;
+
   constructor(
-    private endpoint: string,
+    endpoint: string,
     private csrfToken?: string,
-  ) {}
+  ) {
+    this.endpoint = endpoint.replace(/\/+$/, '');
+  }
 
   async call<T = any>(action: string, payload: unknown = {}): Promise<ActionResult<T>> {
-    const response = await fetch(this.endpoint, {
+    if (!/^[A-Z][A-Za-z0-9]*(\/[A-Z][A-Za-z0-9]*)*$/.test(action)) {
+      throw new Error(`Nome de ação inválido: "${action}" (use Pasta/Classe).`);
+    }
+    const response = await fetch(`${this.endpoint}/${action}`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -28,7 +36,7 @@ export class ActionClient {
         'X-Requested-With': 'XMLHttpRequest',
         ...(this.csrfToken ? { 'X-CSRF-Token': this.csrfToken } : {}),
       },
-      body: JSON.stringify({ action, payload }),
+      body: JSON.stringify(payload),
     });
 
     let body: ActionResult<T> | undefined;
