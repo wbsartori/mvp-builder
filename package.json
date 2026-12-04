@@ -1,0 +1,16 @@
+{
+  "name": "mvp-builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && esbuild src/app/main.ts --bundle --format=esm --target=es2020 --sourcemap --outfile=public/dist/app.js",
+    "watch": "esbuild src/app/main.ts --bundle --format=esm --target=es2020 --sourcemap --outfile=public/dist/app.js --watch",
+    "serve": "php -S localhost:8000 -t public"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  }
+}
